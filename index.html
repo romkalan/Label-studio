@@ -47,7 +47,7 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
     <hr>
     <label class="chk"><input id="noMark" type="checkbox"> Без логотипа (знака)</label>
     <label class="chk"><input id="noBrand" type="checkbox"> Без названия бренда</label>
-    <label>Бренд (текст)<input id="brand" value="ВЫСОТА"></label>
+    <label>Бренд (текст)<input id="brand" value="ВЫСОТА В СЕРДЦЕ"></label>
     <label>Логотип (свой файл)<input id="logoFile" type="file" accept="image/*"></label>
     <label>Масса нетто<input id="mass" value="250 г"></label>
 
@@ -137,6 +137,7 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
     <label>Разрешение растра
       <select id="dpiSel">
         <option value="300" selected>300 dpi — типография</option>
+        <option value="600">600 dpi — препресс</option>
         <option value="203">203 dpi — наш принтер</option>
       </select>
     </label>
@@ -2821,7 +2822,7 @@ function drawFront(W, H, k) {
 
   const bx = drawLogo(W, H, k, 0.135 * H);
   if (bx !== null && !$('noBrand').checked) {
-    spaced($('brand').value, bx, 0.135 * H, 0.030 * H * k, 600, 0.016 * W, W * 0.95 - bx);
+    spaced($('brand').value, bx, 0.135 * H, 0.0335 * H * k, 600, 0.0028 * W, W * 0.95 - bx);
   }
 
   const cSize = 0.170 * H * k;
@@ -3159,6 +3160,12 @@ async function exportPdf(sides) {
     const png = await doc.embedPng(cv.toDataURL('image/png'));
     const p = doc.addPage([pw, ph]);
     p.drawImage(png, { x: 0, y: 0, width: pw, height: ph });
+    // вылеты размечены прямо в PDF: TrimBox — зона без вылетов
+    if (!trim) {
+      const bleed = 2 * 72 / 25.4;
+      p.setTrimBox(bleed, bleed, pw - 2 * bleed, ph - 2 * bleed);
+      p.setBleedBox(0, 0, pw, ph);
+    }
   }
   side = keepSide; draw();
   const { w: W, h: H } = dims();
@@ -3372,6 +3379,12 @@ $('pdfBatch').onclick = async () => {
     const png = await doc.embedPng(cv.toDataURL('image/png'));
     const p = doc.addPage([pw, ph]);
     p.drawImage(png, { x: 0, y: 0, width: pw, height: ph });
+    // вылеты размечены прямо в PDF: TrimBox — зона без вылетов
+    if (!trim) {
+      const bleed = 2 * 72 / 25.4;
+      p.setTrimBox(bleed, bleed, pw - 2 * bleed, ph - 2 * bleed);
+      p.setBleedBox(0, 0, pw, ph);
+    }
   }
   czImg = saved; side = keepSide; draw();
   downloadPdf(await doc.save(), `обороты_${czImgs.length}шт_${W}x${H}${trim ? '_печать' : ''}.pdf`);
