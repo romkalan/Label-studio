@@ -104,7 +104,8 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
       <label>Готовый шаблон оборота
         <select id="bPreset"></select>
       </label>
-      <label>Название на обороте<input id="bTitle" value="Кофе натуральный жареный молотый"></label>
+      <label>Название на обороте<input id="bTitle" value="Кофе натуральный жареный молотый">
+      <label>Подпись под названием<input id="bTag" value="Обжарено в учебной лаборатории"></label></label>
       <label>ГОСТ<input id="bGost" value="ГОСТ 32775-2014"></label>
       <label>Состав<textarea id="bSostav" rows="2">кофе натуральный жареный, 100 % арабика</textarea></label>
       <label>Дата изготовления<input id="bDate" value="20 ноября 2026"></label>
@@ -142,6 +143,7 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
       </select>
     </label>
     <label class="chk"><input id="prev1b" type="checkbox"> Показать, как напечатает (1-бит)</label>
+    <label class="chk"><input id="boldAll" type="checkbox"> Весь текст жирным (для мелкой печати)</label>
     <p class="hint" id="sizeInfo"></p>
   </div>
 
@@ -2538,7 +2540,10 @@ DEF_MARK.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA4QAAAHrCAYAAACXc1
 
 const fx = v => Math.round((v + BLEED) * MM);
 const fy = v => Math.round((v + BLEED) * MM);
-const font = (mm, weight, fam = 'Mont') => `${weight} ${Math.max(5, Math.round(mm * 0.72 * MM))}px ${fam}`;
+// галка «Весь текст жирным»: любому кеглю поднимаем насыщенность до 700
+const boldAllOn = () => { const e = document.getElementById('boldAll'); return !!(e && e.checked); };
+const tuneWeight = (w) => boldAllOn() ? Math.max(700, +w || 400) : w;
+const font = (mm, weight, fam = 'Mont') => `${tuneWeight(weight)} ${Math.max(5, Math.round(mm * 0.72 * MM))}px ${fam}`;
 
 function dims() {
   const back = side === 'back';
@@ -2692,7 +2697,7 @@ function drawBarcode(code, xMm, yMm, wMm, hMm) {
 
 function cropDark(cv) {
   const c = cv.getContext('2d');
-  const h = Math.floor(cv.height * 0.72);
+  const h = cv.height;   // сканируем всю страницу: код может стоять и внизу
   const d = c.getImageData(0, 0, cv.width, h).data;
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y += 2) {
@@ -2930,7 +2935,7 @@ function backItems() {
 function layoutBack(W, H, m, fs, startY, qrBottom, qrWv) {
   const fLab = Math.max(1.1, 0.035 * H * fs);
   const fVal = Math.max(1.1, 0.036 * H * fs);
-  const lineH = Math.max(1.5, 0.043 * H * fs);
+  const lineH = Math.max(1.5, 0.036 * H * fs);
   const items = [];
   let y = startY;
   for (const [lab, val] of backItems()) {
@@ -2953,12 +2958,13 @@ function layoutBack(W, H, m, fs, startY, qrBottom, qrWv) {
 }
 
 function drawBack(W, H, k) {
-  const m = 0.035 * W;
+  const m = 0.026 * W;                        // поля уже: текст крупнее
+
   const yTop = 0.037 * H;
   const codesOn = $('showCz').checked || $('showEan').checked;
-  const stripH0 = Math.max(0.25 * H, 10);
-  const stripY0 = 0.9625 * H - stripH0;
-  const limit = codesOn ? stripY0 - 0.012 * H : H - 0.02 * H;
+  const stripH0 = Math.max(0.27 * H, 10.8);   // полоса кодов выше: ЧЗ крупнее
+  const stripY0 = 0.985 * H - stripH0;       // нижний отступ полосы меньше
+  const limit = codesOn ? stripY0 - 0.008 * H : H - 0.02 * H;
 
   const qrOn = $('showQr','qrUrl').checked && !!$('qrUrl').value;
   const qrMm = qrOn ? Math.min(0.31 * H, (W - 2 * m) * 0.33) : 0;
@@ -2968,11 +2974,12 @@ function drawBack(W, H, k) {
   function measure(tt, fs) {
     const tSize = 0.095 * H * tt;
     const tLines = splitLines($('bTitle').value || 'Кофе', font(tSize, 700), 0, contentW);
-    const titleH = tLines.length * tSize * 1.18 + 0.008 * H + 0.029 * H * 1.2 + 0.026 * H;
+    const fTag = Math.max(1.1, 0.036 * H * fs);
+    const titleH = tLines.length * tSize * 1.16 + 0.006 * H + (($('bTag').value.trim() ? fTag * 1.15 : 0)) + 0.016 * H;
     const startY = yTop + titleH;
     const met = layoutBack(W, H, m, fs, startY, qrOn ? startY + qrMm : 0, qrW_);
     const rowH = met.lineH * 2 + 0.012 * H;
-    return { tSize, tLines, titleH, startY, met, rowH, need: startY + met.h + 0.02 * H + rowH };
+    return { tSize, tLines, titleH, startY, met, rowH, need: startY + met.h + 0.012 * H + rowH };
   }
 
   let tt = 1.25, fs = 1.0;
@@ -2985,7 +2992,7 @@ function drawBack(W, H, k) {
   let M = measure(tt, fs);
   // растим текст, пока влезает
   let guard = 0;
-  while (fs < 1.6 && guard++ < 30) {
+  while (fs < 2.2 && guard++ < 60) {
     const probe = measure(tt, fs + 0.05);
     if (probe.need > limit) break;
     fs += 0.05; M = probe;
@@ -3003,8 +3010,10 @@ function drawBack(W, H, k) {
 
   // заголовок
   M.tLines.forEach((ln, i) => plain(ln, m, yTop + i * M.tSize * 1.18, M.tSize, 700));
-  plain('Обжарено в учебной лаборатории', m,
-    yTop + M.tLines.length * M.tSize * 1.18 + 0.008 * H, Math.max(0.033 * H * Math.min(tt, 1.2), 1.35), 400, 'Intr');
+  if ($('bTag').value.trim()) {
+    plain($('bTag').value, m,
+      yTop + M.tLines.length * M.tSize * 1.18 + 0.006 * H, M.met.fVal, 400, 'Intr');
+  }
 
   // обязательные строки
   let y = M.startY;
@@ -3065,16 +3074,19 @@ function drawBack(W, H, k) {
   const innerW = W - 2 * m;
   const showCz = $('showCz').checked, showEan = $('showEan').checked;
   const gap = (showCz && showEan) ? 0.02 * W : 0;
-  const czw = showCz ? Math.min(stripH, 0.22 * innerW) : 0;
+  const czw = showCz ? Math.min(stripH, 0.24 * innerW) : 0;
   const eanW = showEan ? innerW - czw - gap : 0;
   ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
 
   if (showCz) {
-    ctx.strokeRect(fx(m), fy(stripY), czw * MM, stripH * MM);
+    // рамку вокруг ЧЗ не рисуем: она ломает тихую зону, и DataMatrix не читается
     if (czImg && czImg.width) {
-      const side = Math.min(czw, stripH) * 0.86;
-      ctx.drawImage(czImg, fx(m + (czw - side) / 2), fy(stripY + (stripH - side) / 2),
-        side * MM, side * MM);
+      // вписываем код в зону с сохранением пропорций (не растягиваем в квадрат)
+      const box = Math.min(czw, stripH) * 0.97;
+      const sc = Math.min(box / czImg.width, box / czImg.height);
+      const dw = czImg.width * sc, dh = czImg.height * sc;
+      ctx.drawImage(czImg, fx(m + (czw - dw) / 2), fy(stripY + (stripH - dh) / 2),
+        dw * MM, dh * MM);
     } else {
       ctx.font = font(Math.max(1.0, 0.024 * H), 500);
       ctx.fillText('ЧЗ', fx(m + czw * 0.42), fy(stripY + stripH * 0.42));
@@ -3083,14 +3095,14 @@ function drawBack(W, H, k) {
 
   if (showEan) {
     const ex = m + czw + gap;
-    ctx.strokeRect(fx(ex), fy(stripY), eanW * MM, stripH * MM);
+    // рамку вокруг штрихкода не рисуем: на 57×40 она съедает тихую зону EAN
     const code = eanOk($('bEan').value);
     if (code) {
-      const barH = stripH * 0.44;
-      drawBarcode(code, ex + 0.012 * W, stripY + 0.014 * H, eanW - 0.024 * W, barH);
-      ctx.font = font(Math.max(1.2, 0.036 * H), 500);
+      const barH = stripH * 0.56;
+      drawBarcode(code, ex + 0.008 * W, stripY + 0.010 * H, eanW - 0.016 * W, barH);
+      ctx.font = font(Math.max(1.2, 0.042 * H), 500);
       ctx.textAlign = 'center';
-      ctx.fillText(code, fx(ex + eanW / 2), fy(stripY + 0.014 * H + barH + 0.008 * H));
+      ctx.fillText(code, fx(ex + eanW / 2), fy(stripY + 0.010 * H + barH + 0.006 * H));
       ctx.textAlign = 'left';
     } else {
       ctx.font = font(Math.max(1.0, 0.024 * H), 400);
@@ -3160,7 +3172,7 @@ async function exportPdf(sides) {
     const png = await doc.embedPng(cv.toDataURL('image/png'));
     const p = doc.addPage([pw, ph]);
     p.drawImage(png, { x: 0, y: 0, width: pw, height: ph });
-    // вылеты размечены прямо в PDF: TrimBox — зона без вылетов
+    // размечаем вылеты: TrimBox = зона 100x70 внутри страницы +2 мм с каждой стороны
     if (!trim) {
       const bleed = 2 * 72 / 25.4;
       p.setTrimBox(bleed, bleed, pw - 2 * bleed, ph - 2 * bleed);
@@ -3200,7 +3212,7 @@ $('tabBack').onclick = () => {
 const IDS = ['w','h','brand','country','lot','process','meta','d1','d2','d3','brew','mass',
   'artTone','artSolid','bgAlpha','artScale','artShift','artShiftY','noMark','noBrand','noArt','noBg',
   'bSostav','bDate','bSrok','bStore','bMaker','bLegal','bProd','bKcal','bBrew','bSite','bEan',
-  'bShowBrew','showCz','showEan','qScore','showQ','showQr','qrUrl','bw','bh','bTitle','bGost'];
+  'bShowBrew','showCz','showEan','qScore','showQ','showQr','qrUrl','bw','bh','bTitle','bTag','bGost','boldAll'];
 IDS.forEach(id => $(id).addEventListener('input', draw));
 
 $('czFile').addEventListener('change', async e => {
@@ -3379,7 +3391,7 @@ $('pdfBatch').onclick = async () => {
     const png = await doc.embedPng(cv.toDataURL('image/png'));
     const p = doc.addPage([pw, ph]);
     p.drawImage(png, { x: 0, y: 0, width: pw, height: ph });
-    // вылеты размечены прямо в PDF: TrimBox — зона без вылетов
+    // размечаем вылеты: TrimBox = зона 100x70 внутри страницы +2 мм с каждой стороны
     if (!trim) {
       const bleed = 2 * 72 / 25.4;
       p.setTrimBox(bleed, bleed, pw - 2 * bleed, ph - 2 * bleed);
