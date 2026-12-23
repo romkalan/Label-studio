@@ -137,9 +137,9 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
     <label class="chk"><input id="noBleed" type="checkbox" checked> PDF без вылетов (под печать)</label>
     <label>Разрешение растра
       <select id="dpiSel">
-        <option value="300" selected>300 dpi — типография</option>
+        <option value="300">300 dpi — типография</option>
         <option value="600">600 dpi — препресс</option>
-        <option value="203">203 dpi — наш принтер</option>
+        <option value="203" selected>203 dpi — наш принтер</option>
       </select>
     </label>
     <label class="chk"><input id="prev1b" type="checkbox"> Показать, как напечатает (1-бит)</label>
@@ -2493,7 +2493,7 @@ var qrcode = function() {
 //# sourceMappingURL=pdf-lib.min.js.map
 </script>
 <script>
-let DPI = 300, MM = DPI / 25.4;
+let DPI = 203, MM = DPI / 25.4;
 const BLEED = 2;
 const BASE_W = 110, BASE_H = 70;
 const canvas = document.getElementById('c');
@@ -3018,6 +3018,11 @@ function drawBack(W, H, k) {
     if (tt < 0.7) break;
     M = measure(tt, fs);
   }
+  // если из-за округления шрифта в px пункт «уехал» под метку (under) — чуть уменьшаем кегль
+  guard = 0;
+  while (M.met.items.some(it => it.under) && fs > 1.0 && guard++ < 40) {
+    fs -= 0.05; M = measure(tt, fs);
+  }
   if (M.tLines.length > 2) {
     while (M.tLines.length > 2 && tt > 0.6) { tt -= 0.05; M = measure(tt, fs); }
   }
@@ -3162,6 +3167,25 @@ function trimCanvas(W, H) {
   return c2;
 }
 
+// 203 dpi: сразу 1-битный порог (без дизеринга) — драйверу термопринтера нечего «раскладывать» точками
+const BIN_T = 150;
+function thresholdInPlace(c) {
+  const g = c.getContext('2d');
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const a = img.data;
+  for (let i = 0; i < a.length; i += 4) {
+    const lum = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2];
+    const v = (a[i + 3] < 128 || lum < BIN_T) ? 0 : 255;
+    a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+function outCanvas(cv) {
+  if (DPI !== 203) return cv;
+  return thresholdInPlace(cv);
+}
+
 function downloadPdf(bytes, name) {
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const a = document.createElement('a');
@@ -3180,7 +3204,7 @@ async function exportPdf(sides) {
     const { w: W, h: H } = dims();            // размер берём для той стороны, которую рисуем
     const pw = (W + (trim ? 0 : 4)) * 72 / 25.4;
     const ph = (H + (trim ? 0 : 4)) * 72 / 25.4;
-    const cv = trim ? trimCanvas(W, H) : canvas;
+    const cv = outCanvas(trim ? trimCanvas(W, H) : canvas);
     const png = await doc.embedPng(cv.toDataURL('image/png'));
     const p = doc.addPage([pw, ph]);
     p.drawImage(png, { x: 0, y: 0, width: pw, height: ph });
@@ -3378,6 +3402,7 @@ $('print').onclick = () => {
   const c2 = document.createElement('canvas');
   c2.width = Math.round(W * MM); c2.height = Math.round(H * MM);
   c2.getContext('2d').drawImage(canvas, BLEED * MM, BLEED * MM, c2.width, c2.height, 0, 0, c2.width, c2.height);
+  if (DPI === 203) thresholdInPlace(c2);
   c2.style.width = W + 'mm'; c2.style.height = H + 'mm';
   const old = document.getElementById('printWrap'); if (old) old.remove();
   const wrap = document.createElement('div'); wrap.id = 'printWrap';
@@ -3399,7 +3424,7 @@ $('pdfBatch').onclick = async () => {
   const saved = czImg;
   for (const img of czImgs) {
     czImg = img; draw();
-    const cv = trim ? trimCanvas(W, H) : canvas;
+    const cv = outCanvas(trim ? trimCanvas(W, H) : canvas);
     const png = await doc.embedPng(cv.toDataURL('image/png'));
     const p = doc.addPage([pw, ph]);
     p.drawImage(png, { x: 0, y: 0, width: pw, height: ph });
@@ -3451,7 +3476,7 @@ function pngWithDpi(buf, dpi) {
 
 $('png').onclick = () => {
   const { w: W, h: H } = dims();
-  const src = trimOn() ? trimCanvas(W, H) : canvas;
+  const src = outCanvas(trimOn() ? trimCanvas(W, H) : canvas);
   src.toBlob(async b => {
     const bytes = pngWithDpi(await b.arrayBuffer(), DPI);
     const a = document.createElement('a');
