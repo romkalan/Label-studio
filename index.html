@@ -105,7 +105,7 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
         <select id="bPreset"></select>
       </label>
       <label>Название на обороте<input id="bTitle" value="Кофе натуральный жареный молотый">
-      <label>Подпись под названием<input id="bTag" value="Обжарено в учебной лаборатории"></label></label>
+      <label style="display:none">Подпись под названием<input id="bTag" value="Обжарено в учебной лаборатории"></label></label>
       <label>ГОСТ<input id="bGost" value="ГОСТ 32775-2014"></label>
       <label>Состав<textarea id="bSostav" rows="2">кофе натуральный жареный, 100 % арабика</textarea></label>
       <label>Дата изготовления<input id="bDate" value="20 ноября 2026"></label>
@@ -2933,9 +2933,9 @@ function backItems() {
 }
 
 function layoutBack(W, H, m, fs, startY, qrBottom, qrWv) {
-  const fLab = Math.max(1.1, 0.035 * H * fs);
+  const fLab = Math.max(1.1, 0.030 * H * fs);
   const fVal = Math.max(1.1, 0.036 * H * fs);
-  const lineH = Math.max(1.5, 0.036 * H * fs);
+  const lineH = Math.max(1.5, 0.0345 * H * fs);
   const items = [];
   let y = startY;
   for (const [lab, val] of backItems()) {
@@ -2967,22 +2967,35 @@ function drawBack(W, H, k) {
   const limit = codesOn ? stripY0 - 0.008 * H : H - 0.02 * H;
 
   const qrOn = $('showQr','qrUrl').checked && !!$('qrUrl').value;
-  const qrMm = qrOn ? Math.min(0.31 * H, (W - 2 * m) * 0.33) : 0;
+  const qrMm = qrOn ? Math.min(0.25 * H, (W - 2 * m) * 0.33) : 0;
   const qrW_ = qrOn ? qrMm + 0.025 * W : 0;
   const contentW = (W - 2 * m) - qrW_;
+
+  // нижняя строка «Масса нетто · ГОСТ | знаки | сайт»: помещается ли в одну строку
+  function rowWidth(fs) {
+    const fV = Math.max(1.1, 0.036 * H * fs);
+    ctx.font = font(fV, 600);
+    const w1 = ctx.measureText('Масса нетто:').width / MM;
+    ctx.font = font(fV, 400, 'Intr');
+    const w2 = ctx.measureText(' ' + $('mass').value).width / MM;
+    const w3 = ctx.measureText($('bGost').value).width / MM;
+    const w4 = ctx.measureText($('bSite').value).width / MM;
+    const mh = Math.min(0.050 * H, 2.6), mw = DEF_MARKS.width * mh / DEF_MARKS.height;
+    const total = w1 + w2 + 0.012 * W + w3 + 0.02 * W + mw + 0.015 * W + w4;
+    return { w1, w2, w3, w4, mw, mh, total, fits: total <= W - 2 * m };
+  }
 
   function measure(tt, fs) {
     const tSize = 0.095 * H * tt;
     const tLines = splitLines($('bTitle').value || 'Кофе', font(tSize, 700), 0, contentW);
-    const fTag = Math.max(1.1, 0.036 * H * fs);
-    const titleH = tLines.length * tSize * 1.16 + 0.006 * H + (($('bTag').value.trim() ? fTag * 1.15 : 0)) + 0.016 * H;
+    const titleH = tLines.length * tSize * 1.16 + 0.004 * H + 0.012 * H;
     const startY = yTop + titleH;
     const met = layoutBack(W, H, m, fs, startY, qrOn ? startY + qrMm : 0, qrW_);
-    const rowH = met.lineH * 2 + 0.012 * H;
-    return { tSize, tLines, titleH, startY, met, rowH, need: startY + met.h + 0.012 * H + rowH };
+    const rowH = met.lineH * (rowWidth(fs).fits ? 1 : 2) + 0.008 * H;
+    return { fs, tSize, tLines, titleH, startY, met, rowH, need: startY + met.h + 0.008 * H + rowH };
   }
 
-  let tt = 1.25, fs = 1.0;
+  let tt = 0.65, fs = 1.0;
   // заголовок держим в одну строку: сперва подбираем кегль под ширину
   let guardT = 0;
   while (tt > 0.58 && guardT++ < 30 &&
@@ -2992,7 +3005,7 @@ function drawBack(W, H, k) {
   let M = measure(tt, fs);
   // растим текст, пока влезает
   let guard = 0;
-  while (fs < 2.2 && guard++ < 60) {
+  while (fs < 1.55 && guard++ < 60) {  // 1.55 — предел: выше «Пищ. ценность» рвётся на 2 строки
     const probe = measure(tt, fs + 0.05);
     if (probe.need > limit) break;
     fs += 0.05; M = probe;
@@ -3010,10 +3023,6 @@ function drawBack(W, H, k) {
 
   // заголовок
   M.tLines.forEach((ln, i) => plain(ln, m, yTop + i * M.tSize * 1.18, M.tSize, 700));
-  if ($('bTag').value.trim()) {
-    plain($('bTag').value, m,
-      yTop + M.tLines.length * M.tSize * 1.18 + 0.006 * H, M.met.fVal, 400, 'Intr');
-  }
 
   // обязательные строки
   let y = M.startY;
@@ -3027,20 +3036,22 @@ function drawBack(W, H, k) {
     y = it.y + (it.under ? M.met.lineH : 0) + it.lines.length * M.met.lineH;
   }
 
-  // ряд: масса + ГОСТ | знаки | сайт
+  // ряд: масса · ГОСТ | знаки | сайт — одной строкой, если влезает
   const rowY = codesOn ? Math.max(y + 0.02 * H, stripY0 - M.rowH - 0.015 * H) : y + 0.02 * H;
+  const rw = rowWidth(M.fs);
   ctx.font = font(M.met.fVal, 600); ctx.fillStyle = '#000'; ctx.textBaseline = 'top';
   ctx.fillText('Масса нетто:', fx(m), fy(rowY));
-  const w1 = ctx.measureText('Масса нетто:').width / MM;
-  plain($('mass').value, m + w1 + 0.01 * W, rowY, M.met.fVal, 400, 'Intr');
-  const w2 = ctx.measureText(' ' + $('mass').value).width / MM;
-  plain($('bGost').value, m, rowY + M.met.lineH, M.met.fVal, 400, 'Intr');
-  const blockW = Math.max(w1 + w2, ctx.measureText($('bGost').value).width / MM);
-
-  const mh = Math.min(0.058 * H, 3.2), mw = DEF_MARKS.width * mh / DEF_MARKS.height;
-  const mx = m + blockW + 0.03 * W;
-  if (DEF_MARKS.width) ctx.drawImage(DEF_MARKS, fx(mx), fy(rowY - 0.006 * H), mw * MM, mh * MM);
-  plain($('bSite').value, mx + mw + 0.02 * W, rowY, M.met.fVal, 400, 'Intr');
+  const massX = m + rw.w1 + 0.01 * W;
+  plain($('mass').value, massX, rowY, M.met.fVal, 400, 'Intr');
+  const gostX = massX + rw.w2 + 0.012 * W;
+  if (rw.fits) {
+    plain($('bGost').value, gostX, rowY, M.met.fVal, 400, 'Intr');
+  } else {
+    plain($('bGost').value, m, rowY + M.met.lineH, M.met.fVal, 400, 'Intr');
+  }
+  const marksX = rw.fits ? gostX + rw.w3 + 0.02 * W : m + Math.max(rw.w1 + rw.w2, rw.w3) + 0.03 * W;
+  if (DEF_MARKS.width) ctx.drawImage(DEF_MARKS, fx(marksX), fy(rowY - 0.006 * H), rw.mw * MM, rw.mh * MM);
+  plain($('bSite').value, marksX + rw.mw + 0.015 * W, rowY, M.met.fVal, 400, 'Intr');
 
   // QR на сайт (справа, над полосой кодов)
   if ($('showQr','qrUrl').checked && $('qrUrl').value) {
