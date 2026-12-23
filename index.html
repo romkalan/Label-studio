@@ -106,7 +106,7 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
       </label>
       <label>Название на обороте<input id="bTitle" value="Кофе натуральный жареный молотый">
       <label style="display:none">Подпись под названием<input id="bTag" value="Обжарено в учебной лаборатории"></label></label>
-      <label>ГОСТ<input id="bGost" value="ГОСТ 32775-2014"></label>
+      <label style="display:none">ГОСТ<input id="bGost" value=""></label>
       <label>Состав<textarea id="bSostav" rows="2">кофе натуральный жареный, 100 % арабика</textarea></label>
       <label>Дата изготовления<input id="bDate" value="20 ноября 2026"></label>
       <label>Срок годности<input id="bSrok" value="12 месяцев с даты изготовления"></label>
@@ -117,9 +117,9 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
       <label>Пищевая ценность/100 г<textarea id="bKcal" rows="2">белки 13,9 · жиры 14,4 · углеводы 29,5 · 331 ккал</textarea></label>
       <label class="chk"><input id="bShowBrew" type="checkbox"> Показывать способ приготовления</label>
       <label>Способ приготовления<input id="bBrew" value="60 г/л, вода 92–94 °C, 3–4 мин"></label>
-      <label>Сайт<input id="bSite" value="mok.mskobr.ru"></label>
-      <label>Адрес для QR<input id="qrUrl" value="mok.mskobr.ru" placeholder="https://..."></label>
-      <label class="chk"><input id="showQr" type="checkbox" checked> QR-код</label>
+      <label style="display:none">Сайт<input id="bSite" value=""></label>
+      <label style="display:none">Адрес для QR<input id="qrUrl" value="mok.mskobr.ru" placeholder="https://..."></label>
+      <label class="chk" style="display:none"><input id="showQr" type="checkbox"> QR-код</label>
       <label class="chk"><input id="showCz" type="checkbox" checked> С кодом ЧЗ</label>
       <label class="chk"><input id="showEan" type="checkbox" checked> Со штрихкодом</label>
       <label>EAN-13 (13 цифр)<input id="bEan" value="4600000000015" maxlength="13"></label>
@@ -144,6 +144,7 @@ canvas{width:100%;height:auto;background:#fff;border-radius:8px;box-shadow:0 6px
     </label>
     <label class="chk"><input id="prev1b" type="checkbox"> Показать, как напечатает (1-бит)</label>
     <label class="chk"><input id="boldAll" type="checkbox"> Весь текст жирным (для мелкой печати)</label>
+    <p class="hint">Печать: масштаб 100 %, поля 0. Для термопринтера 203 dpi выбери растр «203 dpi — наш принтер».</p>
     <p class="hint" id="sizeInfo"></p>
   </div>
 
@@ -2933,7 +2934,7 @@ function backItems() {
 }
 
 function layoutBack(W, H, m, fs, startY, qrBottom, qrWv) {
-  const fLab = Math.max(1.1, 0.030 * H * fs);
+  const fLab = Math.max(1.1, 0.026 * H * fs);
   const fVal = Math.max(1.1, 0.036 * H * fs);
   const lineH = Math.max(1.5, 0.0345 * H * fs);
   const items = [];
@@ -2960,7 +2961,7 @@ function layoutBack(W, H, m, fs, startY, qrBottom, qrWv) {
 function drawBack(W, H, k) {
   const m = 0.026 * W;                        // поля уже: текст крупнее
 
-  const yTop = 0.037 * H;
+  const yTop = 0.030 * H;
   const codesOn = $('showCz').checked || $('showEan').checked;
   const stripH0 = Math.max(0.27 * H, 10.8);   // полоса кодов выше: ЧЗ крупнее
   const stripY0 = 0.985 * H - stripH0;       // нижний отступ полосы меньше
@@ -2988,11 +2989,11 @@ function drawBack(W, H, k) {
   function measure(tt, fs) {
     const tSize = 0.095 * H * tt;
     const tLines = splitLines($('bTitle').value || 'Кофе', font(tSize, 700), 0, contentW);
-    const titleH = tLines.length * tSize * 1.16 + 0.004 * H + 0.012 * H;
+    const titleH = tLines.length * tSize * 1.16 + 0.003 * H + 0.008 * H;
     const startY = yTop + titleH;
     const met = layoutBack(W, H, m, fs, startY, qrOn ? startY + qrMm : 0, qrW_);
-    const rowH = met.lineH * (rowWidth(fs).fits ? 1 : 2) + 0.008 * H;
-    return { fs, tSize, tLines, titleH, startY, met, rowH, need: startY + met.h + 0.008 * H + rowH };
+    const rowH = met.lineH * (rowWidth(fs).fits ? 1 : 2) + 0.004 * H;
+    return { fs, tSize, tLines, titleH, startY, met, rowH, need: startY + met.h + 0.004 * H + rowH };
   }
 
   let tt = 0.65, fs = 1.0;
@@ -3005,7 +3006,7 @@ function drawBack(W, H, k) {
   let M = measure(tt, fs);
   // растим текст, пока влезает
   let guard = 0;
-  while (fs < 1.55 && guard++ < 60) {  // 1.55 — предел: выше «Пищ. ценность» рвётся на 2 строки
+  while (fs < 1.65 && guard++ < 60) {  // 1.65 — потолок (выше «Пищ. ценность/100 г» не влезает в строку)
     const probe = measure(tt, fs + 0.05);
     if (probe.need > limit) break;
     fs += 0.05; M = probe;
@@ -3415,12 +3416,46 @@ $('pdfBatch').onclick = async () => {
 
 $('pdfSet').onclick = () => exportPdf(['front', 'back']);
 $('pdfOne').onclick = () => exportPdf([side]);
+// CRC32 для PNG-чанка pHYs
+const CRC_T = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+// вставляет pHYs (dpi) сразу после IHDR: без него Windows считает PNG 96 dpi и растягивает
+function pngWithDpi(buf, dpi) {
+  const src = new Uint8Array(buf);
+  const ppm = Math.round(dpi / 0.0254);
+  const ch = new Uint8Array(21);
+  const dv = new DataView(ch.buffer);
+  dv.setUint32(0, 9);                                  // длина данных
+  ch.set([0x70, 0x48, 0x59, 0x73], 4);                // pHYs
+  dv.setUint32(8, ppm); dv.setUint32(12, ppm);
+  ch[16] = 1;                                          // единица — метр
+  dv.setUint32(17, crc32(ch.subarray(4, 17)));
+  const out = new Uint8Array(src.length + 21);
+  out.set(src.subarray(0, 33), 0);                     // сигнатура + IHDR (8 + 25 байт)
+  out.set(ch, 33);
+  out.set(src.subarray(33), 54);
+  return out;
+}
+
 $('png').onclick = () => {
   const { w: W, h: H } = dims();
   const src = trimOn() ? trimCanvas(W, H) : canvas;
-  src.toBlob(b => {
+  src.toBlob(async b => {
+    const bytes = pngWithDpi(await b.arrayBuffer(), DPI);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
     a.download = `этикетка_${W}x${H}_${side === 'front' ? 'лицо' : 'оборот'}.png`;
     a.click();
   }, 'image/png');
@@ -3452,7 +3487,6 @@ function applyBackPreset(id) {
   const p = BACK_PRESETS.find(x => x[0] === id);
   if (!p) return;
   $('bTitle').value = p[1];
-  $('bGost').value = p[2];
   $('bSostav').value = p[3];
   $('mass').value = p[4];
   $('bStore').value = p[5];
