@@ -58,7 +58,7 @@ canvas{max-width:100%;max-height:100%;box-shadow:0 14px 44px rgba(0,0,0,.55);bac
     </select></label>
   <label>Язык
     <select id="fLang"><option value="ru">Русский</option><option value="en">English</option></select></label>
-  <label class="chk"><input type="checkbox" id="fManual"> Печать под ручку (поля пустые, с линиями)</label>
+  <label class="chk"><input type="checkbox" id="fManual"> Печать под ручку — все поля пустые</label>
   <label>ФИО <span id="trBtn" title="перевести в латиницу">латиницей ⇄</span><input id="fName" value="Ланцов Роман"></label>
   <label id="rowModule">Модуль
     <select id="fModule">
@@ -101,6 +101,8 @@ canvas{max-width:100%;max-height:100%;box-shadow:0 14px 44px rgba(0,0,0,.55);bac
     <button id="btnPdf" class="primary">Скачать PDF</button>
     <button id="btnPng">Скачать PNG</button>
   </div>
+  <p class="hint">Можно заполнить часть полей, а часть оставить пустыми: очистите поле — на сертификате
+  на его месте будет линия для ручки (чекбокс «под ручку» просто делает пустыми все поля разом).</p>
   <p class="hint">Названия программ — официальные (SCA: Coffee Skills Program — Barista Skills, Brewing, Green Coffee,
   Roasting, Sensory Skills, Introduction to Coffee; уровни Foundation / Intermediate / Professional;
   SCA Skills Diplomas; CQI — Q Processing Program). Превью обновляется сразу.
@@ -295,7 +297,7 @@ function drawCard(ctx, s, o) {
   par(ctx, o.desc, 17, 118, { size: 3.1, lh: 1.55, w: 104, color: '#4C463C' });
 
   // подпись
-  const sg = s.manual ? '' : (o.sign || s.sign || 'SCA Education');
+  const sg = s.manual ? '' : (o.sign || s.sign);
   if (sg) T(ctx, sg, 17, 255, { size: 11, fam: 'CAV', color: '#26262b' });
   ctx.strokeStyle = '#2A2620'; ctx.lineWidth = m(0.25);
   ctx.beginPath(); ctx.moveTo(m(17), m(258)); ctx.lineTo(m(69), m(258)); ctx.stroke();
@@ -338,8 +340,8 @@ function drawNew(ctx, s) {
     ? 'курс «' + full + '» пройден, требуемые аттестации сданы.'
     : 'has successfully completed the ' + full + ' course and passed the required assessments.';
   const blocks = s.lang === 'ru'
-    ? [['Курс', full], ['Дата курса', s.date], ['Сертификат', '№ ' + s.number]]
-    : [['Course', full], ['Course date', s.date], ['Certificate', '№ ' + s.number]];
+    ? [['Курс', full], ['Дата курса', s.date], ['Сертификат', (s.number ? '№ ' + s.number : '')]]
+    : [['Course', full], ['Course date', s.date], ['Certificate', (s.number ? '№ ' + s.number : '')]];
   drawCard(ctx, s, {
     acc, onAcc: dark ? '#5A2330' : '#FFFFFF',
     tab: isIntro ? 'COURSE' : lvl.toUpperCase(), title: MODT[s.module], tsize: 24,
@@ -358,8 +360,8 @@ function drawCqi(ctx, s) {
     ? 'курс ' + c.name + ' (Coffee Quality Institute) пройден, требуемые аттестации сданы.'
     : 'has successfully completed the ' + c.name + ' course and passed the required assessments.';
   const blocks = s.lang === 'ru'
-    ? [['Курс', c.name], ['Дата курса', s.date], ['Сертификат', '№ ' + s.number]]
-    : [['Course', c.name], ['Course date', s.date], ['Certificate', '№ ' + s.number]];
+    ? [['Курс', c.name], ['Дата курса', s.date], ['Сертификат', (s.number ? '№ ' + s.number : '')]]
+    : [['Course', c.name], ['Course date', s.date], ['Certificate', (s.number ? '№ ' + s.number : '')]];
   drawCard(ctx, s, {
     acc: c.acc, onAcc: c.onAcc, tab: 'CQI', title, tsize: 22,
     desc, role: s.lang === 'ru' ? 'Лектор CQI' : 'CQI Instructor',
@@ -371,8 +373,8 @@ function drawCqi(ctx, s) {
 function drawDiploma(ctx, s) {
   const d = DIPL[s.diploma];
   const t = s.lang === 'ru'
-    ? { desc: 'присуждается диплом SCA Skills — ' + d.en2 + '.', blocks: [['Диплом', d.en2], ['Дата', s.date], ['Номер', '№ ' + s.number]] }
-    : { desc: 'has been awarded the SCA Skills Diploma — ' + d.en2 + '.', blocks: [['Diploma', d.en2], ['Date', s.date], ['Number', '№ ' + s.number]] };
+    ? { desc: 'присуждается диплом SCA Skills — ' + d.en2 + '.', blocks: [['Диплом', d.en2], ['Дата', s.date], ['Номер', (s.number ? '№ ' + s.number : '')]] }
+    : { desc: 'has been awarded the SCA Skills Diploma — ' + d.en2 + '.', blocks: [['Diploma', d.en2], ['Date', s.date], ['Number', (s.number ? '№ ' + s.number : '')]] };
   drawCard(ctx, s, {
     acc: d.acc, onAcc: '#FFFFFF',
     tab: 'DIPLOMA', title: d.en, tsize: 20,
@@ -418,7 +420,7 @@ function drawOld(ctx, s) {
   if (!s.manual) field(ctx, 'CSP ' + mod + (lvl ? '-' + lvl : ''), 29.4, 168, 198, { size: 4.8, weight: 500, color: '#1a1a1a' });
   else field(ctx, '', 29.4, 168, 198, { size: 4.8, weight: 500, color: '#1a1a1a' });
   // подписи
-  if (!s.manual) T(ctx, s.sign || 'SCA Education', 30.5, 213, { size: 10, fam: 'CAV', color: '#26262b' });
+  if (!s.manual && s.sign) T(ctx, s.sign, 30.5, 213, { size: 10, fam: 'CAV', color: '#26262b' });
   ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = m(0.25);
   ctx.beginPath(); ctx.moveTo(m(30.5), m(217.5)); ctx.lineTo(m(99.8), m(217.5)); ctx.stroke();
   T(ctx, ru ? 'Отдел образовательных программ' : 'Education Programs Officer', 30.5, 222.3, { size: 3.15, color: '#1a1a1a' });
@@ -489,7 +491,7 @@ function drawAst(ctx, s) {
   else T(ctx, s.expiry, 70, 158, { size: 4, weight: 600, color: '#1E1C19' });
 
   // подпись
-  if (!s.manual) T(ctx, s.sign || 'SCA Education', 18, 185, { size: 9, fam: 'CAV', color: '#26262b' });
+  if (!s.manual && s.sign) T(ctx, s.sign, 18, 185, { size: 9, fam: 'CAV', color: '#26262b' });
   ctx.strokeStyle = '#1E1C19'; ctx.lineWidth = m(0.25);
   ctx.beginPath(); ctx.moveTo(m(18), m(189)); ctx.lineTo(m(76), m(189)); ctx.stroke();
   T(ctx, ru ? 'Вице-президент по образованию, SCA' : 'Education Vice President, SCA', 18, 192.5, { size: 2.4, ls: 0.1, color: '#7B7468' });
@@ -517,7 +519,7 @@ function drawAst(ctx, s) {
 
   T(ctx, ru ? 'ЛИЦЕНЗИЯ' : 'LICENSE', 202, 182, { size: 2.8, ls: 0.45, color: '#F2EDDF' });
   if (s.manual || !s.number) blankLine(ctx, 202, 193.5, 284, '#F2EDDF');
-  else T(ctx, ru ? '№ ' + s.number : '# ' + s.number, 202, 192, { size: 7, weight: 600, fam: 'PF', color: '#F2EDDF' });
+  else T(ctx, ru ? (s.number ? '№ ' + s.number : '') : '# ' + s.number, 202, 192, { size: 7, weight: 600, fam: 'PF', color: '#F2EDDF' });
 
   if (s.wm) watermark(ctx, W, H);
   footnote(ctx, W, H, s, 18, 'left');
