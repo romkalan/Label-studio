@@ -45,7 +45,7 @@ canvas{max-width:100%;max-height:100%;box-shadow:0 14px 44px rgba(0,0,0,.55);bac
 <body>
 
 <header class="bar"><div class="brand">Студия сертификатов</div>
-<div class="sub">демо-образцы · SCA / AST / диплом</div></header>
+<div class="sub">демо-образцы · SCA / AST / CQI / диплом</div></header>
 <main>
 <aside id="panel">
   <label>Тип документа
@@ -53,6 +53,7 @@ canvas{max-width:100%;max-height:100%;box-shadow:0 14px 44px rgba(0,0,0,.55);bac
       <option value="new">Сертификат SCA — новый дизайн (с 01.12.2026)</option>
       <option value="old">Сертификат SCA — старый дизайн</option>
       <option value="ast">Сертификат AST (тренер)</option>
+      <option value="cqi">Сертификат CQI — Q Processing</option>
       <option value="diploma">Диплом SCA Skills</option>
     </select></label>
   <label>Язык
@@ -60,24 +61,31 @@ canvas{max-width:100%;max-height:100%;box-shadow:0 14px 44px rgba(0,0,0,.55);bac
   <label>ФИО <span id="trBtn" title="перевести в латиницу">латиницей ⇄</span><input id="fName" value="Ланцов Роман"></label>
   <label id="rowModule">Модуль
     <select id="fModule">
-      <option value="barista">Barista Skills — Навыки бариста</option>
-      <option value="brewing">Brewing — Заваривание</option>
-      <option value="roasting">Roasting — Обжарка</option>
-      <option value="green">Green Coffee — Зелёный кофе</option>
-      <option value="sensory">Sensory Skills — Сенсорные навыки</option>
+      <option value="barista">Barista Skills</option>
+      <option value="brewing">Brewing</option>
+      <option value="roasting">Roasting</option>
+      <option value="green">Green Coffee</option>
+      <option value="sensory">Sensory Skills</option>
+      <option value="intro">Introduction to Coffee</option>
     </select></label>
   <label id="rowLevel">Уровень
     <select id="fLevel">
-      <option value="foundation">Foundation — Базовый</option>
-      <option value="intermediate">Intermediate — Средний</option>
-      <option value="professional">Professional — Профессиональный</option>
+      <option value="foundation">Foundation</option>
+      <option value="intermediate">Intermediate</option>
+      <option value="professional">Professional</option>
     </select></label>
   <label id="rowDiploma" style="display:none">Диплом
     <select id="fDiploma">
-      <option value="cafe">Café Diploma — «Кафе»</option>
-      <option value="roastery">Roastery Diploma — «Обжарочная»</option>
-      <option value="trade">Coffee Trade Diploma — «Торговля кофе»</option>
-      <option value="sustainable">Sustainable Coffee Diploma — «Устойчивый кофе»</option>
+      <option value="cafe">Café Diploma</option>
+      <option value="roastery">Roastery Diploma</option>
+      <option value="trade">Coffee Trade Diploma</option>
+      <option value="sustainable">Sustainable Coffee Diploma</option>
+    </select></label>
+  <label id="rowCqi" style="display:none">Программа CQI
+    <select id="fCqi">
+      <option value="qgen">Q Processing Generalist</option>
+      <option value="qprof">Q Processing Professional</option>
+      <option value="qexp">Q Processing Expert</option>
     </select></label>
   <label id="rowPrograms" style="display:none">Программы для AST (через запятую)
     <input id="fPrograms" value="Barista Skills, Brewing, Roasting"></label>
@@ -92,8 +100,11 @@ canvas{max-width:100%;max-height:100%;box-shadow:0 14px 44px rgba(0,0,0,.55);bac
     <button id="btnPdf" class="primary">Скачать PDF</button>
     <button id="btnPng">Скачать PNG</button>
   </div>
-  <p class="hint">Превью обновляется сразу. PDF — A4 (210×297 мм, для AST — 297×210), PNG — 300 dpi.
-  Логотипы SCA не используются: свой знак и водяной знак «ОБРАЗЕЦ».</p>
+  <p class="hint">Названия программ — официальные (SCA: Coffee Skills Program — Barista Skills, Brewing, Green Coffee,
+  Roasting, Sensory Skills, Introduction to Coffee; уровни Foundation / Intermediate / Professional;
+  SCA Skills Diplomas; CQI — Q Processing Program). Превью обновляется сразу.
+  PDF — A4 (210×297 мм, для AST — 297×210), PNG — 300 dpi. Логотипы SCA/CQI не используются —
+  свой знак и водяной знак «ОБРАЗЕЦ».</p>
 </aside>
 <section class="stage"><canvas id="cv"></canvas></section>
 </main>
@@ -134,24 +145,29 @@ const DIPL = {
   trade:       { acc: '#2F7F7A', en: ['COFFEE TRADE', 'DIPLOMA'], ru: ['ДИПЛОМ', '«ТОРГОВЛЯ КОФЕ»'], en2: 'Coffee Trade Diploma',   ru2: '«Торговля кофе»' },
   sustainable: { acc: '#3F8A4E', en: ['SUSTAINABLE COFFEE', 'DIPLOMA'], ru: ['ДИПЛОМ', '«УСТОЙЧИВЫЙ КОФЕ»'], en2: 'Sustainable Coffee Diploma', ru2: '«Устойчивый кофе»' },
 };
-const MOD = {
-  barista:  { ru: 'Навыки бариста', en: 'Barista Skills' },
-  brewing:  { ru: 'Заваривание',    en: 'Brewing' },
-  roasting: { ru: 'Обжарка',        en: 'Roasting' },
-  green:    { ru: 'Зелёный кофе',   en: 'Green Coffee' },
-  sensory:  { ru: 'Сенсорные навыки', en: 'Sensory Skills' },
+const MOD = {   // официальные названия SCA Coffee Skills Program
+  intro:    'Introduction to Coffee',
+  barista:  'Barista Skills',
+  brewing:  'Brewing',
+  roasting: 'Roasting',
+  green:    'Green Coffee',
+  sensory:  'Sensory Skills',
 };
-const MODT = {  // заголовок в 2 строки
-  barista:  { ru: ['НАВЫКИ', 'БАРИСТА'], en: ['BARISTA', 'SKILLS'] },
-  brewing:  { ru: ['ЗАВАРИВАНИЕ'],       en: ['BREWING'] },
-  roasting: { ru: ['ОБЖАРКА'],           en: ['ROASTING'] },
-  green:    { ru: ['ЗЕЛЁНЫЙ', 'КОФЕ'],   en: ['GREEN', 'COFFEE'] },
-  sensory:  { ru: ['СЕНСОРНЫЕ', 'НАВЫКИ'], en: ['SENSORY', 'SKILLS'] },
+const MODT = {
+  intro:    ['INTRODUCTION', 'TO COFFEE'],
+  barista:  ['BARISTA', 'SKILLS'],
+  brewing:  ['BREWING'],
+  roasting: ['ROASTING'],
+  green:    ['GREEN', 'COFFEE'],
+  sensory:  ['SENSORY', 'SKILLS'],
 };
-const LVL = {
-  foundation:   { ru: 'Базовый уровень',           en: 'Foundation' },
-  intermediate: { ru: 'Средний уровень',           en: 'Intermediate' },
-  professional: { ru: 'Профессиональный уровень', en: 'Professional' },
+const LVL = { foundation: 'Foundation', intermediate: 'Intermediate', professional: 'Professional' };
+
+/* CQI — Q Processing Program (Coffee Quality Institute) */
+const CQI = {
+  qgen:  { name: 'Q Processing Generalist',  acc: '#9BC4B0', onAcc: '#12362A' },
+  qprof: { name: 'Q Processing Professional', acc: '#2F6B52', onAcc: '#FFFFFF' },
+  qexp:  { name: 'Q Processing Expert',      acc: '#0B3B2E', onAcc: '#FFFFFF' },
 };
 
 /* ---------- шрифты / текст ---------- */
@@ -231,8 +247,8 @@ function watermark(ctx, W, H) {
 }
 function footnote(ctx, W, H, s, x, align) {
   const txt = s.lang === 'ru'
-    ? 'Демонстрационный образец · не является сертификатом SCA · demonstration sample'
-    : 'Demonstration sample · not an SCA certificate · не является сертификатом SCA';
+    ? 'Демонстрационный образец · не является сертификатом SCA / CQI · demonstration sample'
+    : 'Demonstration sample · not an SCA / CQI certificate · не является сертификатом SCA / CQI';
   T(ctx, txt, x === undefined ? W / 2 : x, H - 4, { size: 2.2, color: '#958C7F', align: align || 'center' });
 }
 
@@ -251,15 +267,19 @@ function drawCard(ctx, s, o) {
 
   // лого
   drawPaths(ctx, P_MARK, 40, 17, 13, 7.5, { stroke: '#2A2620', lw: 4 });
-  T(ctx, s.org.toUpperCase(), 27.5, 17.8, { size: 2.6, weight: 600, ls: 0.37, color: '#2A2620' });
+  T(ctx, (o.org || s.org).toUpperCase(), 27.5, 17.8, { size: 2.6, weight: 600, ls: 0.37, color: '#2A2620' });
   T(ctx, o.sub, 27.5, 21.5, { size: 2.3, ls: 0.2, color: '#7C7466' });
 
   // ghost-чашка
   drawPaths(ctx, P_BIG2, 300, 22, 40, 130, { stroke: '#E7D9C3', lw: 2.6 });
 
-  // заголовок (1–2 строки)
-  const tsize = o.tsize || 24;
-  o.title.forEach((ln, i) => T(ctx, ln, 17, 56 + i * tsize * 0.96, { size: tsize, weight: 700, fam: 'PF', color: acc }));
+  // заголовок (1–2 строки); кегль сам подстраивается под ширину 172 мм
+  let tsize = o.tsize || 24;
+  setFont(ctx, { size: tsize, weight: 700, fam: 'PF' });
+  const wmax = Math.max.apply(null, o.title.map(l => ctx.measureText(l).width / S));
+  if (wmax > 172) tsize = tsize * 172 / wmax;
+  o.title.forEach((ln, i) => T(ctx, ln, 17, 37 + tsize * 0.79 + i * tsize * 0.96,
+    { size: tsize, weight: 700, fam: 'PF', color: acc }));
 
   // имя
   T(ctx, s.name, 17, 111, { size: 8, weight: 700, fam: 'PF', italic: true, color: '#241f19' });
@@ -268,7 +288,7 @@ function drawCard(ctx, s, o) {
   par(ctx, o.desc, 17, 118, { size: 3.1, lh: 1.55, w: 104, color: '#4C463C' });
 
   // подпись
-  T(ctx, s.sign || 'SCA Education', 17, 255, { size: 11, fam: 'CAV', color: '#26262b' });
+  T(ctx, o.sign || s.sign || 'SCA Education', 17, 255, { size: 11, fam: 'CAV', color: '#26262b' });
   ctx.strokeStyle = '#2A2620'; ctx.lineWidth = m(0.25);
   ctx.beginPath(); ctx.moveTo(m(17), m(258)); ctx.lineTo(m(69), m(258)); ctx.stroke();
   T(ctx, o.role, 17, 262.5, { size: 2.5, ls: 0.15, color: '#4C463C' });
@@ -299,37 +319,56 @@ function drawCard(ctx, s, o) {
 }
 
 function drawNew(ctx, s) {
-  const lvl = LVL[s.level][s.lang];
-  const mod = MOD[s.module][s.lang];
-  const acc = PAL[s.module][{ foundation: 'f', intermediate: 'i', professional: 'p' }[s.level]];
-  const dark = (s.level === 'foundation');
-  const d = DIPL; // no
+  const isIntro = s.module === 'intro';
+  const lvl = isIntro ? '' : LVL[s.level];
+  const full = lvl ? MOD[s.module] + ' — ' + lvl : MOD[s.module];
+  const acc = isIntro ? '#D98C8C' : PAL[s.module][{ foundation: 'f', intermediate: 'i', professional: 'p' }[s.level]];
+  const dark = isIntro || s.level === 'foundation';
   const desc = s.lang === 'ru'
-    ? 'обучение по курсу «' + mod + ' — ' + lvl + '» завершено, требуемые аттестации сданы.'
-    : 'has successfully completed the ' + mod + ' — ' + lvl + ' course and passed the required assessments.';
+    ? 'курс «' + full + '» пройден, требуемые аттестации сданы.'
+    : 'has successfully completed the ' + full + ' course and passed the required assessments.';
   const blocks = s.lang === 'ru'
-    ? [['Курс', mod + ' — ' + lvl], ['Дата курса', s.date], ['Сертификат', '№ ' + s.number]]
-    : [['Course', mod + ' — ' + lvl], ['Course date', s.date], ['Certificate', '№ ' + s.number]];
+    ? [['Курс', full], ['Дата курса', s.date], ['Сертификат', '№ ' + s.number]]
+    : [['Course', full], ['Course date', s.date], ['Certificate', '№ ' + s.number]];
   drawCard(ctx, s, {
     acc, onAcc: dark ? '#5A2330' : '#FFFFFF',
-    tab: lvl.toUpperCase(), title: MODT[s.module][s.lang], tsize: 24,
+    tab: isIntro ? 'COURSE' : lvl.toUpperCase(), title: MODT[s.module], tsize: 24,
     desc, role: s.lang === 'ru' ? 'Авторизованный тренер SCA' : 'Authorized SCA Trainer',
-    levelText: lvl.toUpperCase(), blocks,
-    sub: s.lang === 'ru' ? 'Профессиональное кофейное образование' : 'Specialty coffee education',
+    levelText: isIntro ? 'COURSE' : lvl.toUpperCase(), blocks,
+    sub: 'COFFEE SKILLS PROGRAM',
+  });
+}
+
+/* CQI — Q Processing (Coffee Quality Institute) */
+function drawCqi(ctx, s) {
+  const c = CQI[s.cqi];
+  const words = c.name.toUpperCase().split(' ');
+  const title = ['Q PROCESSING', words.slice(2).join(' ')];
+  const desc = s.lang === 'ru'
+    ? 'курс ' + c.name + ' (Coffee Quality Institute) пройден, требуемые аттестации сданы.'
+    : 'has successfully completed the ' + c.name + ' course and passed the required assessments.';
+  const blocks = s.lang === 'ru'
+    ? [['Курс', c.name], ['Дата курса', s.date], ['Сертификат', '№ ' + s.number]]
+    : [['Course', c.name], ['Course date', s.date], ['Certificate', '№ ' + s.number]];
+  drawCard(ctx, s, {
+    acc: c.acc, onAcc: c.onAcc, tab: 'CQI', title, tsize: 22,
+    desc, role: s.lang === 'ru' ? 'Лектор CQI' : 'CQI Instructor',
+    levelText: 'CQI CERTIFIED', blocks,
+    sub: 'Q PROCESSING PROGRAM',
   });
 }
 
 function drawDiploma(ctx, s) {
   const d = DIPL[s.diploma];
   const t = s.lang === 'ru'
-    ? { desc: 'присуждается диплом SCA Skills — ' + d.ru2 + '.', blocks: [['Диплом', d.ru2], ['Дата', s.date], ['Номер', '№ ' + s.number]] }
+    ? { desc: 'присуждается диплом SCA Skills — ' + d.en2 + '.', blocks: [['Диплом', d.en2], ['Дата', s.date], ['Номер', '№ ' + s.number]] }
     : { desc: 'has been awarded the SCA Skills Diploma — ' + d.en2 + '.', blocks: [['Diploma', d.en2], ['Date', s.date], ['Number', '№ ' + s.number]] };
   drawCard(ctx, s, {
     acc: d.acc, onAcc: '#FFFFFF',
-    tab: 'DIPLOMA', title: s.lang === 'ru' ? d.ru : d.en, tsize: 20,
+    tab: 'DIPLOMA', title: d.en, tsize: 20,
     desc: t.desc, role: s.lang === 'ru' ? 'Авторизованный тренер SCA' : 'Authorized SCA Trainer',
     levelText: 'SKILLS DIPLOMA', blocks: t.blocks,
-    sub: s.lang === 'ru' ? 'Профессиональное кофейное образование' : 'Specialty coffee education',
+    sub: 'SCA SKILLS DIPLOMA',
   });
 }
 
@@ -364,8 +403,9 @@ function drawOld(ctx, s) {
     ? ['обучение и требуемые аттестации по курсу', 'пройдены успешно']
     : ['has successfully completed and passed the', 'required assessments for the course'];
   succ.forEach((ln, i) => T(ctx, ln, 42, 165.3 + i * 7, { size: 4.7, weight: 300, color: '#1a1a1a' }));
-  const mod = MOD[s.module][s.lang], lvl = LVL[s.level][s.lang];
-  field(ctx, (ru ? 'CSP ' : 'CSP ') + mod + ' — ' + lvl, 29.4, 168, 198, { size: 4.8, weight: 500, color: '#1a1a1a' });
+  const mod = MOD[s.module];
+  const lvl = s.module === 'intro' ? '' : LVL[s.level];
+  field(ctx, 'CSP ' + mod + (lvl ? '-' + lvl : ''), 29.4, 168, 198, { size: 4.8, weight: 500, color: '#1a1a1a' });
   // подписи
   T(ctx, s.sign || 'SCA Education', 30.5, 213, { size: 10, fam: 'CAV', color: '#26262b' });
   ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = m(0.25);
@@ -382,7 +422,7 @@ function drawOld(ctx, s) {
   // значок модуля слева снизу
   ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(m(27.45), m(262.3), m(7.5), 0, Math.PI * 2); ctx.fill();
   drawPaths(ctx, P_CUP, 24, 23.45, 258.3, 8, { stroke: '#fff', lw: 1.6 });
-  const mt = MOD[s.module][s.lang].toUpperCase().split(' ');
+  const mt = mod.toUpperCase().split(' ');
   mt.forEach((ln, i) => T(ctx, ln, 27.45, 273.8 + i * 3.2, { size: 2.35, weight: 700, ls: 0.14, color: '#1e1e1e', align: 'center' }));
 
   // знак справа снизу
@@ -465,7 +505,7 @@ const state = {
   type: 'new', lang: 'ru', name: 'Ланцов Роман', module: 'barista', level: 'foundation',
   date: '17.12.2026', expiry: '17.12.2029', number: '000001',
   org: 'Coffee & Tea Academy', sign: 'SCA Education',
-  programs: 'Barista Skills, Brewing, Roasting', diploma: 'cafe', wm: true,
+  programs: 'Barista Skills, Brewing, Roasting', diploma: 'cafe', cqi: 'qgen', wm: true,
 };
 
 const cv = document.getElementById('cv');
@@ -479,15 +519,18 @@ function render() {
   if (state.type === 'new') drawNew(ctx, state);
   else if (state.type === 'old') drawOld(ctx, state);
   else if (state.type === 'ast') drawAst(ctx, state);
+  else if (state.type === 'cqi') drawCqi(ctx, state);
   else drawDiploma(ctx, state);
   syncVis();
 }
 
 function syncVis() {
-  const isAst = state.type === 'ast', isDip = state.type === 'diploma';
-  document.getElementById('rowModule').style.display = (isAst || isDip) ? 'none' : '';
-  document.getElementById('rowLevel').style.display = (isAst || isDip) ? 'none' : '';
+  const isAst = state.type === 'ast', isDip = state.type === 'diploma', isCqi = state.type === 'cqi';
+  const noMod = isAst || isDip || isCqi;
+  document.getElementById('rowModule').style.display = noMod ? 'none' : '';
+  document.getElementById('rowLevel').style.display = (noMod || state.module === 'intro') ? 'none' : '';
   document.getElementById('rowDiploma').style.display = isDip ? '' : 'none';
+  document.getElementById('rowCqi').style.display = isCqi ? '' : 'none';
   document.getElementById('rowPrograms').style.display = isAst ? '' : 'none';
   document.getElementById('rowExpiry').style.display = isAst ? '' : 'none';
 }
@@ -500,7 +543,7 @@ function dl(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function fileName(ext) {
-  const base = { new: 'cert_sca_new', old: 'cert_sca_old', ast: 'cert_ast', diploma: 'diploma' }[state.type];
+  const base = { new: 'cert_sca_new', old: 'cert_sca_old', ast: 'cert_ast', cqi: 'cert_cqi', diploma: 'diploma' }[state.type];
   return base + '_' + state.lang + '_' + state.name.replace(/\s+/g, '_') + '.' + ext;
 }
 
@@ -528,8 +571,21 @@ function bind(id, key) {
 }
 bind('fType', 'type'); bind('fLang', 'lang'); bind('fName', 'name'); bind('fModule', 'module');
 bind('fLevel', 'level'); bind('fDate', 'date'); bind('fExpiry', 'expiry'); bind('fNumber', 'number');
-bind('fOrg', 'org'); bind('fSign', 'sign'); bind('fPrograms', 'programs'); bind('fDiploma', 'diploma');
+bind('fOrg', 'org'); bind('fSign', 'sign'); bind('fPrograms', 'programs'); bind('fDiploma', 'diploma'); bind('fCqi', 'cqi');
 bind('fWm', 'wm');
+
+/* при смене типа — подставляем дефолтные подпись/организацию для CQI и обратно */
+document.getElementById('fType').addEventListener('change', () => {
+  const sign = document.getElementById('fSign'), org = document.getElementById('fOrg');
+  if (state.type === 'cqi') {
+    if (sign.value === 'SCA Education') { sign.value = 'CQI Education'; state.sign = sign.value; }
+    if (org.value === 'Coffee & Tea Academy') { org.value = 'Coffee Quality Institute'; state.org = org.value; }
+  } else {
+    if (sign.value === 'CQI Education') { sign.value = 'SCA Education'; state.sign = sign.value; }
+    if (org.value === 'Coffee Quality Institute') { org.value = 'Coffee & Tea Academy'; state.org = org.value; }
+  }
+  render();
+});
 
 
 /* ---------- транслит имени ---------- */
